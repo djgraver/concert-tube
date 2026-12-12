@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Concert Tube: Australian tour multicam scout</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Concert Tube</h1>
+  <span class="sub">Big Australian shows 2023 to 2026, ranked for how good a fan-footage multicam could be</span>
+  <span class="spacer"></span>
+  <span class="muted" id="ver"></span>
+  <button id="btnMethod">How scoring works</button>
+  <button id="btnExcl">Exclusions</button>
+  <button id="btnCsv">Export view as CSV</button>
+</header>
+<div class="layout">
+  <aside>
+    <h3>Search</h3>
+    <input type="search" id="q" placeholder="Act, city, venue, tour…" autofocus>
+    <h3>Year</h3><div class="chips" id="fYear"></div>
+    <h3>Tier</h3><div class="chips" id="fTier"></div>
+    <h3>Act origin</h3><div class="chips" id="fOrigin"></div>
+    <h3>Venue type</h3><div class="chips" id="fVenue"></div>
+    <h3>City</h3><select id="fCity"><option value="">All cities</option></select>
+    <h3>Act</h3><select id="fAct"><option value="">All acts</option></select>
+    <h3>Minimum score</h3>
+    <div class="range"><input type="range" id="fMin" min="0" max="100" value="0"><span id="fMinV">0</span></div>
+    <h3>Only show</h3>
+    <label class="check"><input type="checkbox" id="fFull"> Full-show upload found</label>
+    <label class="check"><input type="checkbox" id="f4k"> 4K mentioned</label>
+    <label class="check"><input type="checkbox" id="fAudio"> Official soundboard exists</label>
+    <label class="check"><input type="checkbox" id="fBest"> Best night per tour</label>
+    <h3>Hide</h3>
+    <label class="check"><input type="checkbox" id="fFlag"> Flagged acts</label>
+    <label class="check"><input type="checkbox" id="fRecent"> Shows under 30 days old</label>
+    <p><button id="reset">Reset filters</button></p>
+  </aside>
+  <section class="main">
+    <div class="stats" id="stats"></div>
+    <table>
+      <thead><tr id="thead"></tr></thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </section>
+  <section class="detail" id="detail"><div class="empty">Pick a show to see the evidence and how its numbers were worked out.</div></section>
+</div>
+<dialog id="dlg"><div id="dlgBody"></div><p><button onclick="dlg.close()">Close</button></p></dialog>
+<script src="data/shows.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
