@@ -39,10 +39,10 @@ def _head():
 def resolve_multicam(render, out_path, title, path_map=None, seq_w=1920, seq_h=1080):
     fps = Fraction(render["fps"])
     fd = 1 / fps
-    clips = [c for c in render["clips"] if c.get("mov")]
+    clips = [c for c in render["clips"] if c.get("renders")]
     if not clips:
         return None
-    total_frames = max(c["start_frame"] + c["frames"] for c in clips)
+    total_frames = max(r["start_frame"] + r["frames"] for c in clips for r in c["renders"])
     L = _head()
     fmts = {}
 
@@ -54,23 +54,32 @@ def resolve_multicam(render, out_path, title, path_map=None, seq_w=1920, seq_h=1
         return fmts[(w, h)]
 
     seq_fmt = fmt(seq_w, seq_h)
-    for i, c in enumerate(clips, 1):
-        c["_asset"] = f"a{i}"
-        start = c["start_frame"] * fd        # matches the timecode written into the .mov
-        L.append(f'  <asset id="a{i}" name={quoteattr(c["name"])} start="{t(start)}" duration="{t(c["frames"] * fd)}" '
-                 f'hasVideo="1" format="{fmt(c["width"], c["height"])}" hasAudio="1" audioSources="1" '
-                 f'audioChannels="2" audioRate="48000">')
-        L.append(f'   <media-rep kind="original-media" src={quoteattr(url(c["mov"], path_map))}/>')
-        L.append("  </asset>")
+    n = 0
+    for c in clips:
+        for r in c["renders"]:
+            n += 1
+            r["_asset"] = f"a{n}"
+            r["_name"] = os.path.splitext(os.path.basename(r["mov"]))[0]
+            start = r["start_frame"] * fd        # matches the timecode written into the .mov
+            L.append(f'  <asset id="a{n}" name={quoteattr(r["_name"])} start="{t(start)}" duration="{t(r["frames"] * fd)}" '
+                     f'hasVideo="1" format="{fmt(r["width"], r["height"])}" hasAudio="1" audioSources="1" '
+                     f'audioChannels="2" audioRate="48000">')
+            L.append(f'   <media-rep kind="original-media" src={quoteattr(url(r["mov"], path_map))}/>')
+            L.append("  </asset>")
     L.append(f'  <media id="mc1" name={quoteattr(title + " multicam")}>')
     L.append(f'   <multicam format="{seq_fmt}" tcStart="0s" tcFormat="NDF">')
     for i, c in enumerate(clips, 1):
         label = f"{i:02d} " + c.get("title", c["id"])[:40]
         L.append(f'    <mc-angle name={quoteattr(label)} angleID="ang{i}">')
-        if c["start_frame"] > 0:
-            L.append(f'     <gap name="Gap" offset="0s" start="0s" duration="{t(c["start_frame"] * fd)}"/>')
-        L.append(f'     <asset-clip ref="{c["_asset"]}" name={quoteattr(c["name"])} offset="{t(c["start_frame"] * fd)}" '
-                 f'start="{t(c["start_frame"] * fd)}" duration="{t(c["frames"] * fd)}" tcFormat="NDF"/>')
+        pos = 0
+        for r in sorted(c["renders"], key=lambda r: r["start_frame"]):
+            if r["start_frame"] < pos:
+                continue
+            if r["start_frame"] > pos:
+                L.append(f'     <gap name="Gap" offset="{t(pos * fd)}" start="0s" duration="{t((r["start_frame"] - pos) * fd)}"/>')
+            L.append(f'     <asset-clip ref="{r["_asset"]}" name={quoteattr(r["_name"])} offset="{t(r["start_frame"] * fd)}" '
+                     f'start="{t(r["start_frame"] * fd)}" duration="{t(r["frames"] * fd)}" tcFormat="NDF"/>')
+            pos = r["start_frame"] + r["frames"]
         L.append("    </mc-angle>")
     L += ["   </multicam>", "  </media>", " </resources>", " <library>", f"  <event name={quoteattr(title)}>",
           f"   <project name={quoteattr(title + ' multicam')}>",

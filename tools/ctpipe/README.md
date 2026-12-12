@@ -29,8 +29,8 @@ ct all foo-launceston-2026_2026-01-24                # sync + render + verify
 |---|---|
 | `search` | 4 to 6 yt-dlp searches, 12 to 30 s random pauses, `--sleep-requests 2`. Keeps titles naming the act and the city, venue or date, adds the dataset's evidence videos, saves `candidates.json`. Downloads nothing. |
 | `download` | Only the numbers you pick, one at a time, 30 to 90 s apart, capped at 1080p and 8 MB/s. `--download-archive` skips repeats. Picks accumulate in `approved.json`. |
-| `sync` | Reads each clip's audio (mono 8 kHz). The longest clip is the reference. GCC-PHAT finds each clip with several 30 s chunks that must agree, then measures the offset in 10 s windows across the whole overlap (each about 0.1 ms) and fits `t_ref = a + b·t_clip` with outliers dropped. `b` is the clock drift. Clips that don't overlap the reference are chained through ones that do. Clips from another night simply don't match and are left out. Result: `work/sync.json`. |
-| `render` | **Audio**: decodes to 48 kHz, resamples by the exact drift ratio with soxr (VHQ), prepends silence so sample 0 = timeline start, writes `logic/NN_<id>_<title>.wav` (24-bit; `--bits 16` halves the size). **Video**: scales timestamps by the same ratio, conforms VFR to CFR with ffmpeg's `fps` filter at the timeline rate (the most common source rate unless `--fps`), trims to start exactly on a timeline frame, H.264 CRF 18 (or `--codec prores`), muxes the matching slice of the WAV, and stamps a timecode equal to its timeline position. Writes both FCPXMLs, then re-measures every WAV against the reference (`work/verify.json`). |
+| `sync` | Reads each clip's audio (mono 8 kHz). The longest clip is the reference. GCC-PHAT searches every 30 s chunk of a clip across the whole reference and groups chunks that agree into continuous **stretches**: an unedited upload is one stretch, an edited "full show" one per uncut part. Each stretch is measured in 10 s windows (each about 0.1 ms) and fit with `t_ref = a + b·t_clip` (Theil-Sen start, weighted least squares, outliers dropped); `b` is the clock drift. Stretches of one upload share one drift value (one phone, one clock) unless the shared value clearly doesn't fit. Edit points are found by testing 2 s windows against both neighbouring stretches. Clips that don't overlap the reference are chained through ones that do; clips from another night don't match and are left out. Result: `work/sync.json`. |
+| `render` | **Audio**: decodes each stretch to 48 kHz (from the file's start, cut with `atrim`: ffmpeg's input seek isn't sample-accurate on Opus/Matroska, and a seek near 0 drops a 20 ms frame), resamples by the exact drift ratio with soxr (VHQ), prepends silence so sample 0 = timeline start, writes `logic/NN_<id>_<title>.wav` (24-bit; `--bits 16` halves the size). **Video** (one `.mov` per stretch, `_sNN`): scales timestamps by the same ratio, conforms VFR to CFR with ffmpeg's `fps` filter at the timeline rate (the most common source rate unless `--fps`), trims to start exactly on a timeline frame, H.264 CRF 18 (or `--codec prores`), muxes the matching slice of the WAV, and stamps a timecode equal to its timeline position. Writes both FCPXMLs, then re-measures every WAV against the reference, and the reference WAV against its own source (`work/verify.json`). `--reuse-video` keeps segment videos that are already encoded with the right frame count and only re-muxes their audio (minutes instead of hours after a WAV-only change). |
 
 ## Output
 
@@ -60,9 +60,11 @@ WAVs + XML; drop `--audio-only` to redo the videos too. (Or let Resolve/Logic re
   The audio for Logic is right as it is.
 - Drift is only measured when a clip overlaps another for 40 s or more. Shorter overlaps get an
   offset only (shown in `sync.json` as `drift_measured: false`).
-- Uploads that were edited (cuts, speed changes, intro cards) only partly fit one line. The fit keeps
-  the longest consistent stretch and reports `inliers` and `rms_ms` per clip: a high rms means split
-  the clip by hand.
+- Edited uploads are split at their cuts automatically. If an upload repeats a stretch, the second copy
+  goes on its own angle (`_alt1`) rather than being dropped. Speed-changed or slowed-down edits won't
+  match. Each stretch's `inliers` and `rms_ms` are in `sync.json`: a high rms is worth a look.
+- Parts of a clip where the audio didn't match (crowd noise, talk) stay on the nearest stretch's line;
+  `t0m`/`t1m` in `sync.json` show what was actually matched.
 - Disk: padded 24-bit stereo WAVs cost about 1 GB per hour of timeline per clip. `render` checks free
   space first.
 
@@ -73,6 +75,6 @@ cd tools && ~/.local/share/concert-tube/venv/bin/python -m ctpipe.selftest
 ```
 
 Builds synthetic phone clips with known offsets, 20 to 80 ppm drift, VFR video, different EQ,
-clipping and crowd noise (one clip only overlaps another non-reference clip), runs everything, and
-checks: placement within 2 ms, drift within 8 ppm, padded WAVs re-measured within 1 ms, video CFR,
-frame counts and timecodes.
+clipping and crowd noise (one clip only overlaps another non-reference clip, one is edited with two
+cuts), runs everything, and checks: placement within 2 ms, drift within 8 ppm, edit points within
+0.6 s, padded WAVs re-measured within 1 ms, video CFR, frame counts and timecodes.

@@ -67,7 +67,7 @@ def cmd_render(a):
     if not os.path.exists(dirs.sync):
         sys.exit("Run sync first.")
     res = render.render_all(json.load(open(dirs.sync)), dirs, fps=a.fps, bits=a.bits, video=not a.audio_only,
-                            enc=a.codec, crf=a.crf, preset=a.preset)
+                            enc=a.codec, crf=a.crf, preset=a.preset, reuse_video=a.reuse_video)
     json.dump(res, open(os.path.join(dirs.work, "render.json"), "w"), indent=1)
     title = f"{show['act']} {show['city']} {show['date']}"
     pm = (dirs.root, a.mac_path) if a.mac_path else None
@@ -76,8 +76,8 @@ def cmd_render(a):
     print(f"Logic:   {lx}\nResolve: {rx}")
     if not a.no_verify:
         print("Verifying (re-measuring the padded WAVs against the reference):")
-        ref = next(c["wav"] for c in res["clips"] if c["id"] == res["reference"])
-        sync.verify([c["wav"] for c in res["clips"]], ref, dirs.work)
+        rc = next(c for c in res["clips"] if c["id"] == res["reference"])
+        sync.verify([c["wav"] for c in res["clips"]], rc["wav"], dirs.work, ref_src=rc["path"])
 
 
 def main():
@@ -101,6 +101,8 @@ def main():
         p.add_argument("--crf", type=int, default=18); p.add_argument("--preset", default="medium")
         p.add_argument("--mac-path", help="write FCPXML paths as if the show folder were here, e.g. /Volumes/T7/concert-tube/<id>")
         p.add_argument("--no-verify", action="store_true")
+        p.add_argument("--reuse-video", action="store_true",
+                       help="keep already-encoded segment videos with the right frame count; only re-mux their audio")
         p.set_defaults(f=cmd_render if name == "render" else (lambda a: (cmd_sync(a), cmd_render(a))))
     a = ap.parse_args()
     a.f(a)
