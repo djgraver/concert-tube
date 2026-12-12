@@ -38,6 +38,13 @@ plus `--sleep-requests 1.5`. It can be stopped and resumed. It keeps titles that
 city, venue or date, so multi-night stands can double count clips that don't give a date.
 For very big shows raise `--per-query` (default 40) or counts will cap.
 
+## Build a multicam from one show (local)
+
+`tools/ct.py` searches YouTube for one show (slowly), lists candidates, downloads only the ones you approve
+into a folder outside the repo, syncs them by audio with drift correction, and writes an FCPXML multicam for
+DaVinci Resolve plus aligned 48 kHz WAVs and an FCPXML for Logic Pro. Setup and details:
+[`tools/ctpipe/README.md`](tools/ctpipe/README.md).
+
 ## Files
 
 | Path | What |
@@ -49,5 +56,6 @@ For very big shows raise `--per-query` (default 40) or counts will cap.
 | `tools/yt_observed.py` | Every YouTube video seen in search, tagged to show/city |
 | `tools/build_dataset.py` | Scoring and export |
 | `tools/refresh_youtube.py` | yt-dlp search-only counter |
+| `tools/ct.py`, `tools/ctpipe/` | Local multicam pipeline (search, approve, download, sync, render) |
 
 Version history is in `CHANGELOG.md`; the current version is in `VERSION`.
